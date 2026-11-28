@@ -76,9 +76,19 @@ pids=()
 # uvicorn reload workers and the npm/Vite child processes.
 set -m
 cleanup() {
-    local pid
+    local pid deadline
     for pid in ${pids[@]+"${pids[@]}"}; do
         kill -TERM -- "-$pid" 2>/dev/null || true
+    done
+    deadline=$((SECONDS + 8))
+    for pid in ${pids[@]+"${pids[@]}"}; do
+        while kill -0 -- "-$pid" 2>/dev/null; do
+            if ((SECONDS >= deadline)); then
+                kill -KILL -- "-$pid" 2>/dev/null || true
+                break
+            fi
+            sleep 0.2
+        done
     done
     wait || true
     rm -f "$launcher_file"
