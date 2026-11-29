@@ -14,20 +14,21 @@ def test_app_exposes_the_session_note_and_prior_auth_routes() -> None:
 
     assert set(paths) == {
         "/health",
+        "/sessions",
         "/sessions/start",
         "/sessions/{session_id}/end",
         "/sessions/{session_id}/token",
         "/notes/{session_id}",
         "/notes/{session_id}/ehr-reference",
-        # The dashboard's two reads (TASK-072). Unlike the three below them, a
-        # browser calls both.
         "/prior-auth",
         "/prior-auth/{request_id}/decision",
+        "/prior-auth/{request_id}/preview",
         "/prior-auth/{request_id}",
         "/prior-auth/{request_id}/routing",
         "/prior-auth/{request_id}/submission",
         "/providers/resolve",
     }
+    assert set(paths["/sessions"]) == {"get"}
     assert set(paths["/sessions/start"]) == {"post"}
     # Read and edit share one path, which is why this asserts on the methods:
     # a router registered with only one of them would still pass the set above.
@@ -35,11 +36,7 @@ def test_app_exposes_the_session_note_and_prior_auth_routes() -> None:
     # Same again for the EHR-linkage sub-resource: a GET the write-back reads its
     # identifiers from, and the PATCH that records what it filed (TASK-053).
     assert set(paths["/notes/{session_id}/ehr-reference"]) == {"get", "patch"}
-    # The prior-auth routes are three paths rather than one for reasons worth
-    # keeping: the read is a whole request, the PATCH is a sub-resource that
-    # records a submission so a client cannot reach the write by guessing, and
-    # the routing read is separate because it is the one that carries no PHI and
-    # therefore writes no audit row (TASK-061).
+    assert set(paths["/prior-auth/{request_id}/preview"]) == {"get"}
     assert set(paths["/prior-auth/{request_id}"]) == {"get"}
     assert set(paths["/prior-auth/{request_id}/routing"]) == {"get"}
     assert set(paths["/prior-auth/{request_id}/submission"]) == {"patch"}

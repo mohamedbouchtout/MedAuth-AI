@@ -64,6 +64,7 @@ export interface NudgeOverlayProps {
    * alert, never that the documentation gap it named has been filled.
    */
   onNudges?: (nudges: Nudge[]) => void;
+  onReviewGap?: () => void;
 }
 
 /**
@@ -93,16 +94,17 @@ interface NudgeBannerProps {
   failure: string | null;
   onDismiss: (nudge: Nudge) => void;
   buttonRef: (element: HTMLButtonElement | null) => void;
+  onReviewGap?: () => void;
 }
 
-function NudgeBanner({ nudge, dismissing, failure, onDismiss, buttonRef }: NudgeBannerProps) {
+function NudgeBanner({ nudge, dismissing, failure, onDismiss, buttonRef, onReviewGap }: NudgeBannerProps) {
   return (
     <li
       role="alert"
-      className={`rounded-md border-l-4 p-4 shadow-md ${RISK_STYLES[nudge.denialRisk]}`}
+      className={`rounded-xl border p-4 shadow-sm ${RISK_STYLES[nudge.denialRisk]}`}
     >
       <p className="text-xs font-semibold tracking-wide uppercase">
-        {RISK_LABELS[nudge.denialRisk]}
+        Live nudge <span className="ml-2 normal-case">{RISK_LABELS[nudge.denialRisk]}</span>
       </p>
 
       <p className="mt-1 text-base font-semibold">
@@ -118,9 +120,9 @@ function NudgeBanner({ nudge, dismissing, failure, onDismiss, buttonRef }: Nudge
       {nudge.missingCriteria.length > 0 ? (
         <>
           <p className="mt-3 text-sm font-semibold">Still undocumented:</p>
-          <ul className="mt-1 list-disc pl-5 text-sm">
+          <ul className="mt-2 space-y-2 text-sm">
             {nudge.missingCriteria.map((criterion) => (
-              <li key={criterion}>{criterion}</li>
+              <li key={criterion} className="rounded-md border border-current bg-white px-3 py-2">{criterion}</li>
             ))}
           </ul>
         </>
@@ -135,15 +137,22 @@ function NudgeBanner({ nudge, dismissing, failure, onDismiss, buttonRef }: Nudge
 
       {failure !== null && <p className="mt-3 text-sm font-semibold">{failure}</p>}
 
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={() => onDismiss(nudge)}
-        disabled={dismissing}
-        className="mt-3 rounded border border-current px-3 py-1 text-sm font-semibold disabled:opacity-60"
-      >
-        {dismissing ? 'Dismissing…' : 'Dismiss'}
-      </button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {onReviewGap && (
+          <button type="button" onClick={onReviewGap} className="visit-action grow">
+            Review gap
+          </button>
+        )}
+        <button
+          ref={buttonRef}
+          type="button"
+          onClick={() => onDismiss(nudge)}
+          disabled={dismissing}
+          className="visit-outline-action rounded-md px-3 py-1 text-sm font-semibold"
+        >
+          {dismissing ? 'Dismissing…' : 'Dismiss'}
+        </button>
+      </div>
     </li>
   );
 }
@@ -156,6 +165,7 @@ export function NudgeOverlay({
   sessions,
   now,
   onNudges,
+  onReviewGap,
 }: NudgeOverlayProps) {
   const stream = useNudgeStream({
     sessionId,
@@ -261,7 +271,7 @@ export function NudgeOverlay({
       ref={regionRef}
       tabIndex={-1}
       aria-label="Prior authorization alerts"
-      className="fixed top-4 right-4 z-50 flex w-full max-w-md flex-col gap-3 outline-none"
+      className="flex min-w-0 flex-col gap-3"
     >
       {disconnected && (
         // Not a nudge, and deliberately not styled as one: a provider must not
@@ -272,7 +282,7 @@ export function NudgeOverlay({
             <button
               type="button"
               onClick={stream.retry}
-              className="font-semibold underline underline-offset-2"
+              className="visit-text-action"
             >
               Reconnect
             </button>
@@ -289,6 +299,7 @@ export function NudgeOverlay({
             failure={failures[nudge.nudgeId] ?? null}
             onDismiss={(target) => void onDismiss(target)}
             buttonRef={registerButton(nudge.nudgeId)}
+            {...(onReviewGap ? { onReviewGap } : {})}
           />
         ))}
       </ul>

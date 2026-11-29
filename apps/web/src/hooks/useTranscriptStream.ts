@@ -63,6 +63,7 @@ export interface UseTranscriptStreamOptions {
   sessionId: string;
   /** The session JWT from the same response. Carried as a subprotocol, never logged. */
   jwt: string;
+  enabled?: boolean;
   /** WebSocket origin for nudge-service, e.g. `wss://nudges.example`. */
   baseUrl?: string;
   /** Injected in tests; the default talks to track-a-clinical. */
@@ -109,6 +110,7 @@ function refreshFailure(failure: ApiFailure): TranscriptStreamError {
 export function useTranscriptStream({
   sessionId,
   jwt,
+  enabled = true,
   baseUrl = NUDGE_SERVICE_WS_URL,
   sessions = sessionsApi,
   now = Date.now,
@@ -156,6 +158,8 @@ export function useTranscriptStream({
   }
 
   useEffect(() => {
+    if (!enabled) return;
+
     if (identityRef.current !== identity) {
       // The refresh guard belongs to one connection sequence, and this is a new
       // one. Reset here rather than in the render block above: a ref must not be
@@ -257,7 +261,7 @@ export function useTranscriptStream({
         socket.close();
       }
     };
-  }, [sessionId, token, attempt, baseUrl, sessions, now, identity]);
+  }, [sessionId, token, attempt, baseUrl, sessions, now, identity, enabled]);
 
   return { state, segments, retry };
 }

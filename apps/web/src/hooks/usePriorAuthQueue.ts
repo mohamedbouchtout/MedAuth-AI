@@ -43,9 +43,9 @@ export interface UsePriorAuthQueue {
 
 export function usePriorAuthQueue(
   providerId: string,
-  options: { status?: string; api?: PriorAuthApi } = {},
+  options: { status?: string; sessionId?: string; api?: PriorAuthApi } = {},
 ): UsePriorAuthQueue {
-  const { status, api = priorAuthApi } = options;
+  const { status, sessionId, api = priorAuthApi } = options;
   const [state, setState] = useState<QueueLoad>({ kind: 'loading' });
   const [reloads, setReloads] = useState(0);
 
@@ -57,8 +57,8 @@ export function usePriorAuthQueue(
    * what stops a filter change from showing the previous filter's rows for a
    * frame, which would read as the filter having matched them.
    */
-  const [loadedFor, setLoadedFor] = useState(`${providerId}|${status ?? ''}`);
-  const key = `${providerId}|${status ?? ''}`;
+  const key = `${providerId}|${status ?? ''}|${sessionId ?? ''}`;
+  const [loadedFor, setLoadedFor] = useState(key);
   if (key !== loadedFor) {
     setLoadedFor(key);
     setState({ kind: 'loading' });
@@ -70,7 +70,10 @@ export function usePriorAuthQueue(
     void (async () => {
       const result = await api.listRequests(
         providerId,
-        status === undefined ? {} : { status },
+        {
+          ...(status === undefined ? {} : { status }),
+          ...(sessionId === undefined ? {} : { sessionId }),
+        },
       );
       if (cancelled) {
         return;
@@ -90,7 +93,7 @@ export function usePriorAuthQueue(
     return () => {
       cancelled = true;
     };
-  }, [api, providerId, status, reloads]);
+  }, [api, providerId, status, sessionId, reloads]);
 
   const loadMore = useCallback(() => {
     setState((current) => {
@@ -103,6 +106,7 @@ export function usePriorAuthQueue(
         const result = await api.listRequests(providerId, {
           cursor,
           ...(status === undefined ? {} : { status }),
+          ...(sessionId === undefined ? {} : { sessionId }),
         });
         setState((latest) => {
           if (latest.kind !== 'loaded') {
@@ -125,7 +129,7 @@ export function usePriorAuthQueue(
 
       return { ...current, loadingMore: true };
     });
-  }, [api, providerId, status]);
+  }, [api, providerId, status, sessionId]);
 
   const refresh = useCallback(() => {
     setState({ kind: 'loading' });

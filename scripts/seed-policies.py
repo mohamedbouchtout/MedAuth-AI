@@ -135,6 +135,20 @@ SEED_POLICIES: Final[tuple[SeedPolicy, ...]] = (
     # criteria, and a shared slug would let one licensee's policy answer for
     # another. See CLAUDE.md, "A payer family is not one payer."
     SeedPolicy(
+        # BCBSMA commercial policy 968 delegates advanced imaging medical
+        # necessity review to Carelon. Index the clinical guideline alongside
+        # the companion code tables, which identify codes but lack prerequisites.
+        policy_id="bcbsma-carelon-extremity-guideline-2026-09-19",
+        payer="Blue Cross Blue Shield of Massachusetts",
+        title="Carelon Clinical Guidelines: Imaging of the Extremities",
+        source_url=(
+            "https://guidelines.carelonmedicalbenefitsmanagement.com/"
+            "imaging-of-the-extremities-2026-09-19/"
+        ),
+        content_type="text/html",
+        state="MA",
+    ),
+    SeedPolicy(
         # 73721 / 73718 — lower-extremity joint MRI, the orthopedic MRI case.
         # BCBSMA delegates advanced imaging review to Carelon, so the code-level
         # criteria live in the Carelon companion documents rather than in a
@@ -421,10 +435,20 @@ def main() -> int:
         default=os.environ.get("TRACK_B_RAG_URL", DEFAULT_TRACK_B_RAG_URL),
         help="Where track-b-rag is reachable (default: $TRACK_B_RAG_URL).",
     )
+    parser.add_argument(
+        "--policy-id",
+        choices=[policy.policy_id for policy in SEED_POLICIES],
+        help="Seed a single policy from the demo corpus.",
+    )
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    return 1 if asyncio.run(seed(args.base_url)) else 0
+    policies = tuple(
+        policy
+        for policy in SEED_POLICIES
+        if args.policy_id is None or policy.policy_id == args.policy_id
+    )
+    return 1 if asyncio.run(seed(args.base_url, policies)) else 0
 
 
 if __name__ == "__main__":

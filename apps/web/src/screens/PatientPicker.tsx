@@ -181,7 +181,7 @@ export function PatientPicker({ launchId, onResolved, fhir = defaultFhirApi }: P
   if (state.kind === 'loading') {
     return (
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6" data-testid="patient-picker">
-        <h1 className="text-lg font-semibold text-slate-900">MedAuth AI</h1>
+        <h1 className="text-lg font-semibold text-slate-900">Patient selection</h1>
         <p className="text-sm text-slate-700">Reading the launch…</p>
       </main>
     );
@@ -190,7 +190,7 @@ export function PatientPicker({ launchId, onResolved, fhir = defaultFhirApi }: P
   if (state.kind === 'failed') {
     return (
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6" data-testid="patient-picker">
-        <h1 className="text-lg font-semibold text-slate-900">MedAuth AI</h1>
+        <h1 className="text-lg font-semibold text-slate-900">Patient selection</h1>
         <p role="alert" className="text-sm font-semibold text-red-800" data-testid="picker-failed">
           {state.message}
         </p>
@@ -242,7 +242,7 @@ export function PatientPicker({ launchId, onResolved, fhir = defaultFhirApi }: P
           type="submit"
           disabled={state.busy || query.trim() === ''}
           data-testid="patient-search"
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          className="visit-action"
         >
           {state.busy ? 'Searching…' : 'Search'}
         </button>
@@ -274,9 +274,9 @@ export function PatientPicker({ launchId, onResolved, fhir = defaultFhirApi }: P
                 <button
                   type="button"
                   onClick={() => onPick(match)}
-                  className="w-full rounded border border-slate-300 p-3 text-left text-sm hover:bg-slate-50"
+                  className="visit-outline-action w-full rounded p-3 text-left text-sm"
                 >
-                  <span className="font-semibold text-slate-900">{patientLabel(match)}</span>
+                  <span className="font-semibold">{patientLabel(match)}</span>
                   {/*
                     The date of birth is what distinguishes two people with one
                     name, so it is shown even when the EHR did not supply one —

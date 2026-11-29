@@ -73,7 +73,7 @@ function CodeRow({
           type="button"
           onClick={() => onAccept(entry.code)}
           data-testid={`${name}-accept-${entry.code}`}
-          className="rounded-md bg-slate-900 px-2 py-1 text-xs font-semibold text-white hover:bg-slate-700"
+          className="visit-action"
         >
           Accept
         </button>
@@ -82,7 +82,7 @@ function CodeRow({
         type="button"
         onClick={() => onRemove(entry.code)}
         data-testid={`${name}-remove-${entry.code}`}
-        className="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+        className="visit-outline-action rounded-md px-2 py-1 text-xs font-semibold"
       >
         Remove
       </button>
@@ -147,7 +147,7 @@ export function CodeList({ title, name, codes, onAccept, onRemove, onAdd }: Code
           type="button"
           onClick={add}
           data-testid={`${name}-add`}
-          className="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+          className="visit-outline-action rounded-md px-2 py-1 text-xs font-semibold"
         >
           Add
         </button>

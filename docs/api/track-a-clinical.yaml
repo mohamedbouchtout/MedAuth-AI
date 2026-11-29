@@ -57,6 +57,44 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
 
+  /sessions:
+    get:
+      tags: [sessions]
+      summary: List a provider's completed visits
+      parameters:
+        - name: provider_id
+          in: query
+          required: true
+          schema: {type: string, format: uuid}
+        - name: cursor
+          in: query
+          schema: {type: string, maxLength: 512}
+      responses:
+        '200':
+          description: Completed visits, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, error]
+                properties:
+                  data:
+                    type: object
+                    required: [visits, next_cursor]
+                    properties:
+                      visits:
+                        type: array
+                        items:
+                          type: object
+                          required: [session_id, started_at, ended_at]
+                          properties:
+                            session_id: {type: string, format: uuid}
+                            started_at: {type: string, format: date-time}
+                            ended_at: {type: string, format: date-time}
+                      next_cursor: {type: [string, 'null']}
+                  error: {type: 'null'}
+        '422':
+          description: Invalid provider ID or pagination cursor.
   /sessions/start:
     post:
       tags: [sessions]
@@ -542,6 +580,10 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: session_id
+          in: query
+          description: Limit requests to one visit.
+          schema: {type: string, format: uuid}
         - name: status
           in: query
           required: false
@@ -576,6 +618,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /prior-auth/{request_id}/preview:
+    get:
+      tags: [prior-auth]
+      summary: Review the assembled prior authorization for a visit
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: session_id
+          in: query
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The assembled clinical contents of the matching request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, error]
+                properties:
+                  data:
+                    type: object
+                    required: [request_id, insurance_plan_type, procedures, diagnoses, clinical_evidence]
+                    properties:
+                      request_id: {type: string, format: uuid}
+                      insurance_plan_type: {type: [string, 'null']}
+                      procedures: {type: [array, 'null'], items: {type: object}}
+                      diagnoses: {type: [array, 'null'], items: {type: object}}
+                      clinical_evidence: {type: [array, 'null'], items: {type: object}}
+                  error: {type: 'null'}
+        '404':
+          description: No matching request for this visit.
+        '422':
+          description: Invalid request or session ID.
   /prior-auth/{request_id}:
     get:
       tags: [prior-auth]

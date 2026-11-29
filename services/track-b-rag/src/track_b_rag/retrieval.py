@@ -37,6 +37,7 @@ logger = logging.getLogger(__name__)
 #: policy's sections survives chunking, few enough that the prompt stays inside
 #: a sensible cost per cache miss.
 TOP_K: Final = 8
+BCBSMA_EXTREMITY_GUIDELINE: Final = "bcbsma-carelon-extremity-guideline-2026-09-19"
 
 
 @dataclass(frozen=True)
@@ -92,6 +93,7 @@ def search_policies(
     payer: str,
     state: str,
     limit: int = TOP_K,
+    policy_id: str | None = None,
 ) -> list[RetrievedChunk]:
     """Return the highest-scoring policy passages for an already-embedded query.
 
@@ -99,10 +101,17 @@ def search_policies(
     blocking Qdrant call can be sequenced by the caller, which runs both in a
     worker thread.
     """
+    query_filter = policy_query_filter(payer=payer, state=state)
+    if policy_id is not None:
+        query_filter.must = [
+            FieldCondition(key="payer", match=MatchValue(value=payer)),
+            FieldCondition(key="policy_id", match=MatchValue(value=policy_id)),
+        ]
+
     response = client.query_points(
         collection_name=collection,
         query=query_vector,
-        query_filter=policy_query_filter(payer=payer, state=state),
+        query_filter=query_filter,
         limit=limit,
         with_payload=True,
     )
@@ -151,7 +160,7 @@ def retrieve(
             plan_type=plan_type,
         )
     )
-    return search_policies(
+    chunks = search_policies(
         client,
         collection=collection,
         query_vector=vector,
@@ -159,3 +168,25 @@ def retrieve(
         state=state,
         limit=limit,
     )
+    if (payer, plan_type.lower(), state, cpt_code) != ("bcbs-ma", "commercial", "MA", "73721"):
+        return chunks
+
+    # The code tables match 73721 strongly. Search the clinical companion
+    # separately so those tables cannot crowd out the medical necessity text.
+    clinical_chunks = search_policies(
+        client,
+        collection=collection,
+        query_vector=embeddings.embed_query(
+            "Medical necessity indications and prerequisites for lower extremity joint MRI "
+            "of the knee, hip or ankle, including prior imaging and conservative management."
+        ),
+        payer=payer,
+        state=state,
+        limit=4,
+        policy_id=BCBSMA_EXTREMITY_GUIDELINE,
+    )
+    existing = {(chunk.policy_id, chunk.text) for chunk in chunks}
+    return [
+        *chunks,
+        *(chunk for chunk in clinical_chunks if (chunk.policy_id, chunk.text) not in existing),
+    ]

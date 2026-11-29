@@ -49,12 +49,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Route, Routes, useNavigate } from 'react-router';
 
 import { launchApi as defaultLaunchApi, type LaunchApi } from './api/fhirClient';
+import { MedAuthLogo } from './components/MedAuthLogo';
 import { readClaim, readLaunchFailure, scrubLaunchParams } from './launch/inbound';
 import { completeLaunch, messageForFailure } from './launch/smartLaunch';
 import { LaunchScreen } from './screens/LaunchScreen';
 import { NoteReviewRoute } from './screens/NoteReviewRoute';
 import { PriorAuthRoute } from './screens/PriorAuthRoute';
 import { VisitFlow } from './screens/VisitFlow';
+import { VisitHistory } from './screens/VisitHistory';
 import type { CompletedVisit } from './session/completedVisit';
 
 /**
@@ -194,6 +196,7 @@ export function App({
   );
 
   const startAnotherVisit = useCallback(() => void navigate('/'), [navigate]);
+  const openVisitHistory = useCallback(() => void navigate('/visits'), [navigate]);
 
   /**
    * Everything that is a phase of one visit rather than a destination.
@@ -207,7 +210,7 @@ export function App({
   if (state.kind === 'redeeming') {
     visit = (
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-        <h1 className="text-lg font-semibold text-slate-900">MedAuth AI</h1>
+        <h1><MedAuthLogo /></h1>
         <p className="text-sm text-slate-700" data-testid="redeeming">
           Completing the EHR sign-in…
         </p>
@@ -222,12 +225,19 @@ export function App({
   return (
     <>
       {launchId !== null && (
-        <nav aria-label="Main" className="mx-auto flex max-w-3xl gap-4 px-6 pt-4 text-sm">
-          <Link className="text-blue-700 underline" to="/">Visit</Link>
-          <Link className="text-blue-700 underline" to="/prior-auth">Prior authorizations</Link>
-        </nav>
+        <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+          <MedAuthLogo />
+          <nav aria-label="Main" className="flex flex-wrap gap-4 text-sm">
+            <Link className="visit-text-action" to="/visits">Visits</Link>
+            <Link className="visit-text-action" to="/prior-auth">Prior authorizations</Link>
+          </nav>
+        </header>
       )}
     <Routes>
+      <Route
+        path="/visits"
+        element={launchId === null ? visit : <VisitHistory key={launchId} launchId={launchId} />}
+      />
       <Route
         path="/notes/:sessionId"
         element={
@@ -248,7 +258,7 @@ export function App({
       <Route
         path="/prior-auth"
         element={
-          <PriorAuthRoute launchId={launchId} onStartAnotherVisit={startAnotherVisit} />
+          <PriorAuthRoute launchId={launchId} onStartAnotherVisit={openVisitHistory} />
         }
       />
       <Route path="*" element={visit} />

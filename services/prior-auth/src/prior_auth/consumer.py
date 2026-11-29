@@ -326,11 +326,11 @@ class SessionEndConsumer:
                 return note
             if delay is None:
                 break
-            # Expire the identity map before sleeping. Without this the session
-            # would answer the next attempt from the snapshot it already has and
-            # never see the row TASK-030 committed in the meantime, which would
-            # make the whole backoff decorative.
-            await session.rollback()
+            # End the read-only transaction before waiting for the note writer.
+            # Our session uses expire_on_commit=False, so the encounter and
+            # nudges stay readable. A rollback expires them and their next
+            # attribute access would attempt an implicit async database read.
+            await session.commit()
             await self._sleep(delay)
         return None
 

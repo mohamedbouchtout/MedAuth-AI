@@ -150,7 +150,7 @@ export function PriorAuthRoute({
         <button
           type="button"
           onClick={onStartAnotherVisit}
-          className="self-start text-sm font-medium text-blue-700 underline"
+          className="self-start visit-text-action"
         >
           Back to visits
         </button>

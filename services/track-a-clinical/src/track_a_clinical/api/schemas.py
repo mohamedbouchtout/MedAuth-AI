@@ -393,6 +393,16 @@ class PriorAuthRequestData(BaseModel):
         )
 
 
+class PriorAuthPreviewData(BaseModel):
+    """Clinical contents of an assembled request for review in the visit."""
+
+    request_id: uuid.UUID
+    insurance_plan_type: str | None
+    procedures: list[dict[str, Any]] | None
+    diagnoses: list[dict[str, Any]] | None
+    clinical_evidence: list[dict[str, Any]] | None
+
+
 class PriorAuthRoutingData(BaseModel):
     """Just enough to choose a submission path — and deliberately nothing more.
 

@@ -107,7 +107,7 @@ function Action({
       onClick={onClick}
       disabled={disabled}
       data-testid={testId}
-      className="self-start rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:bg-slate-300"
+      className="visit-action self-start"
     >
       {label}
     </button>

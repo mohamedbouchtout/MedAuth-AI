@@ -161,7 +161,7 @@ export function PriorAuthDashboard({
         <button
           type="button"
           onClick={refresh}
-          className="self-start rounded bg-slate-800 px-3 py-1.5 text-sm font-medium text-white"
+          className="visit-action self-start"
         >
           Try again
         </button>
@@ -225,7 +225,7 @@ export function PriorAuthDashboard({
                   data-testid="resubmit"
                   disabled={sending.kind === 'sending'}
                   onClick={() => resubmit(request)}
-                  className="self-start rounded bg-slate-800 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
+                  className="visit-action self-start"
                 >
                   {sending.kind === 'sending' ? 'Sending…' : 'Send to payer again'}
                 </button>
@@ -257,7 +257,7 @@ export function PriorAuthDashboard({
           data-testid="load-more"
           disabled={state.loadingMore}
           onClick={loadMore}
-          className="self-start rounded border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-800 disabled:opacity-60"
+          className="visit-outline-action self-start rounded px-3 py-1.5 text-sm font-medium"
         >
           {state.loadingMore ? 'Loading…' : 'Show more'}
         </button>
@@ -282,7 +282,7 @@ function DenialReason({ state, onShow }: { state: ReasonState; onShow: () => voi
         type="button"
         data-testid="show-denial-reason"
         onClick={onShow}
-        className="self-start text-sm font-medium text-blue-700 underline"
+        className="self-start visit-text-action"
       >
         Why was this denied?
       </button>
@@ -327,7 +327,7 @@ function Frame({
           <button
             type="button"
             onClick={onStartAnotherVisit}
-            className="text-sm font-medium text-blue-700 underline"
+            className="visit-text-action"
           >
             Start a visit
           </button>

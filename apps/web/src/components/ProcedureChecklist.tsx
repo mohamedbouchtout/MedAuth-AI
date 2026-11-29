@@ -34,9 +34,9 @@ export function ProcedureChecklist({ flagged }: ProcedureChecklistProps) {
   return (
     <section
       aria-label="Flagged procedures"
-      className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-4"
+      className="visit-panel flex flex-col gap-2"
     >
-      <h2 className="text-sm font-semibold text-slate-900">Flagged this visit</h2>
+      <h2 className="visit-panel-title">Flagged this visit</h2>
 
       {flagged.length === 0 ? (
         // Deliberately worded as a fact about alerts rather than about coverage.
