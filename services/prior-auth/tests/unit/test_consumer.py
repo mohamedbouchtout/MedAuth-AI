@@ -52,7 +52,7 @@ class FakeSession:
         #: and drive the backoff.
         self.notes = list(notes)
         self.stored: list[Any] = []
-        self.rollbacks = 0
+        self.commits = 0
 
     async def scalar(self, statement: Any) -> Any:
         entity = statement.column_descriptions[0]["entity"].__name__
@@ -66,8 +66,8 @@ class FakeSession:
         del statement
         return iter(self.nudges)
 
-    async def rollback(self) -> None:
-        self.rollbacks += 1
+    async def commit(self) -> None:
+        self.commits += 1
 
 
 def a_context(payer: str | None = "Aetna") -> PatientContext:
@@ -319,15 +319,14 @@ class TestTheNoteRace:
         assert "No clinical note for encounter" in caplog.text
         assert slept == [2.0, 4.0, 8.0]
 
-    async def test_each_attempt_expires_the_session_snapshot(self) -> None:
-        """Without the rollback the retry would re-read the same empty snapshot."""
+    async def test_note_retry_ends_the_read_transaction_without_expiring_rows(self) -> None:
         encounter = an_encounter()
         session = FakeSession(encounter=encounter, nudges=[a_nudge()], notes=[None, a_note()])
         consumer, _ = build(session, context=a_context(), retry_delays=(1.0,))
 
         await end(consumer, encounter.session_id, FakePubSub())
 
-        assert session.rollbacks == 1
+        assert session.commits == 1
 
     async def test_no_delays_configured_means_one_attempt(
         self, _stub_store: list[dict[str, Any]]

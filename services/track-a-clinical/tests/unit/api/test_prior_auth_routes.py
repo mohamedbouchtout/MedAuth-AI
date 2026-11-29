@@ -242,6 +242,38 @@ async def test_read_audits_as_a_prior_auth_read(
     assert recorded_audit.actions == [AuditAction.READ_PRIOR_AUTH]
 
 
+async def test_preview_returns_the_assembled_clinical_content_and_audits(
+    client: AsyncClient,
+    request_row: PriorAuthRequest,
+    encounter: Encounter,
+    recorded_audit: RecordedAudit,
+) -> None:
+    response = await client.get(
+        f"/prior-auth/{request_row.id}/preview", params={"session_id": str(encounter.session_id)}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"] == {
+        "request_id": str(request_row.id),
+        "insurance_plan_type": encounter.insurance_plan_type,
+        "procedures": request_row.procedures,
+        "diagnoses": request_row.diagnoses,
+        "clinical_evidence": request_row.clinical_evidence,
+    }
+    assert recorded_audit.actions == [AuditAction.READ_PRIOR_AUTH]
+
+
+async def test_preview_refuses_a_request_from_another_visit(
+    client: AsyncClient, request_row: PriorAuthRequest, recorded_audit: RecordedAudit
+) -> None:
+    response = await client.get(
+        f"/prior-auth/{request_row.id}/preview", params={"session_id": str(uuid.uuid4())}
+    )
+
+    assert response.status_code == 404
+    assert recorded_audit.actions == []
+
+
 async def test_read_takes_its_actor_from_the_encounter(
     client: AsyncClient,
     request_row: PriorAuthRequest,

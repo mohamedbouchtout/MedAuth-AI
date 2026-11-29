@@ -24,6 +24,7 @@ export interface TranscriptPaneProps {
   segments: TranscriptSegment[];
   /** Start a fresh connection attempt. Offered only while the stream is down. */
   onRetry: () => void;
+  closed?: boolean;
 }
 
 /**
@@ -59,27 +60,31 @@ function StatusLine({ state, count }: { state: TranscriptStreamState; count: num
   );
 }
 
-export function TranscriptPane({ state, segments, onRetry }: TranscriptPaneProps) {
+export function TranscriptPane({ state, segments, onRetry, closed = false }: TranscriptPaneProps) {
   return (
     <section
       aria-label="Live transcript"
-      className="flex min-h-48 flex-col gap-2 rounded-lg border border-slate-200 bg-white p-4"
+      className="visit-panel flex min-h-48 flex-col gap-3"
     >
       <header className="flex items-baseline justify-between gap-4">
-        <h2 className="text-sm font-semibold text-slate-900">Transcript</h2>
-        {state.status === 'error' ? (
+        <h2 className="visit-panel-title">{closed ? 'Visit transcript' : 'Live transcript'}</h2>
+        {!closed && state.status === 'error' ? (
           <button
             type="button"
             onClick={onRetry}
             data-testid="retry-transcript"
-            className="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="visit-outline-action rounded px-2 py-1 text-xs font-medium"
           >
             Reconnect
           </button>
         ) : null}
       </header>
 
-      <StatusLine state={state} count={segments.length} />
+      {closed ? (
+        <p className="text-xs text-slate-600">
+          {segments.length ? 'Speech received by this workspace.' : 'No speech was received by this workspace.'}
+        </p>
+      ) : <StatusLine state={state} count={segments.length} />}
 
       {/*
         A live region, so a provider using a screen reader is told what arrives
@@ -91,10 +96,10 @@ export function TranscriptPane({ state, segments, onRetry }: TranscriptPaneProps
       <ol
         aria-live="polite"
         data-testid="transcript-segments"
-        className="flex flex-col gap-1 overflow-y-auto text-sm leading-relaxed text-slate-800"
+        className="max-h-[65vh] space-y-3 overflow-y-auto text-sm leading-relaxed text-slate-800"
       >
         {segments.map((segment) => (
-          <li key={segment.resultId}>{segment.text}</li>
+          <li key={segment.resultId} className="border-b border-slate-100 pb-3 last:border-0">{segment.text}</li>
         ))}
       </ol>
     </section>

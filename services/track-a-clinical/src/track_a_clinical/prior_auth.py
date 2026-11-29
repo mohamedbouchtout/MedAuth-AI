@@ -171,6 +171,7 @@ async def list_requests(
     session: AsyncSession,
     *,
     provider_id: uuid.UUID,
+    session_id: uuid.UUID | None = None,
     status: str | None = None,
     cursor: str | None = None,
     limit: int = LIST_PAGE_SIZE,
@@ -221,6 +222,9 @@ async def list_requests(
         # came back rather than by a second COUNT query over the same predicate.
         .limit(limit + 1)
     )
+
+    if session_id is not None:
+        query = query.where(Encounter.session_id == session_id)
 
     if status is not None:
         query = query.where(PriorAuthRequest.status == status)

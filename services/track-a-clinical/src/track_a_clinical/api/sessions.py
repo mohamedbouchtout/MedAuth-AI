@@ -30,17 +30,19 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from datetime import datetime
 from typing import Annotated, Final
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, Header, Request, status
+from fastapi import APIRouter, Depends, Header, Query, Request, status
+from pydantic import BaseModel
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api_envelope import ApiHTTPException, ApiResponse, error_responses
 from hipaa_logger import AuditAction
-from track_a_clinical import audit
+from track_a_clinical import audit, prior_auth
 from track_a_clinical.api.dependencies import get_db_session, get_redis
 from track_a_clinical.api.schemas import (
     EndSessionData,
@@ -64,6 +66,67 @@ from track_a_clinical.session_tokens import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
+
+
+class VisitHistoryItem(BaseModel):
+    session_id: uuid.UUID
+    started_at: datetime
+    ended_at: datetime
+
+
+class VisitHistoryPage(BaseModel):
+    visits: list[VisitHistoryItem]
+    next_cursor: str | None
+
+
+@router.get("", response_model=ApiResponse[VisitHistoryPage])
+async def list_completed_visits(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    provider_id: Annotated[uuid.UUID, Query()],
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
+) -> ApiResponse[VisitHistoryPage]:
+    """List dates and session IDs for a provider's completed visits."""
+    limit = prior_auth.LIST_PAGE_SIZE
+    query = (
+        sa.select(Encounter.session_id, Encounter.started_at, Encounter.ended_at)
+        .where(
+            Encounter.provider_id == provider_id,
+            Encounter.status == ENCOUNTER_STATUS_COMPLETED,
+            Encounter.ended_at.is_not(None),
+            Encounter.deleted_at.is_(None),
+        )
+        .order_by(Encounter.started_at.desc(), Encounter.session_id.desc())
+        .limit(limit + 1)
+    )
+    if cursor is not None:
+        try:
+            last_started_at, last_session_id = prior_auth.decode_cursor(cursor)
+            if last_started_at.utcoffset() is None:
+                raise prior_auth.InvalidCursor
+        except prior_auth.InvalidCursor as exc:
+            raise ApiHTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "invalid_visit_cursor",
+                "The visit history cursor is invalid. Reload the first page.",
+            ) from exc
+        query = query.where(
+            sa.tuple_(Encounter.started_at, Encounter.session_id)
+            < sa.tuple_(
+                sa.literal(last_started_at, sa.TIMESTAMP(timezone=True)),
+                sa.literal(last_session_id, sa.Uuid()),
+            )
+        )
+
+    rows = (await session.execute(query)).all()
+    visits = [VisitHistoryItem(**row._mapping) for row in rows[:limit]]
+    next_cursor = None
+    if len(rows) > limit:
+        last = visits[-1]
+        next_cursor = prior_auth.encode_cursor(last.started_at, last.session_id)
+    return ApiResponse[VisitHistoryPage](
+        data=VisitHistoryPage(visits=visits, next_cursor=next_cursor)
+    )
+
 
 ERROR_CODE_SESSION_NOT_FOUND = "session_not_found"
 ERROR_CODE_SIGNAL_NOT_PUBLISHED = "signal_not_published"

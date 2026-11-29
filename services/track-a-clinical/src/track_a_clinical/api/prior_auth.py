@@ -32,6 +32,8 @@ rather than a session follows the same v1 rule" — which also settles the
 credential question these routes inherit unchanged: none in v1, and the actor
 comes from the ``encounters`` row rather than from anything the caller sent.
 
+The visit preview also audits its read of the assembled clinical contents.
+
 **Everything here is PHI except two routes, and both exceptions are deliberate
 rather than convenient.** ``clinical_evidence`` is clinical documentation drawn
 from the provider's note and ``denial_reason`` is a payer's account of why a
@@ -65,6 +67,7 @@ from track_a_clinical.api.schemas import (
     PriorAuthDecisionData,
     PriorAuthListData,
     PriorAuthListItem,
+    PriorAuthPreviewData,
     PriorAuthRequestData,
     PriorAuthRoutingData,
     RecordSubmissionRequest,
@@ -153,6 +156,7 @@ async def list_prior_auth_requests(
         str | None,
         Query(max_length=512, description="Resume after the row a previous page named."),
     ] = None,
+    session_id: Annotated[uuid.UUID | None, Query(description="Limit to one visit.")] = None,
 ) -> ApiResponse[PriorAuthListData]:
     """Return one page of a provider's prior-authorization queue.
 
@@ -183,6 +187,7 @@ async def list_prior_auth_requests(
         rows, next_cursor = await prior_auth.list_requests(
             session,
             provider_id=provider_id,
+            session_id=session_id,
             status=request_status,
             cursor=cursor,
         )
@@ -200,6 +205,52 @@ async def list_prior_auth_requests(
                 for request, encounter in rows
             ],
             next_cursor=next_cursor,
+        )
+    )
+
+
+@router.get(
+    "/{request_id}/preview",
+    response_model=ApiResponse[PriorAuthPreviewData],
+    summary="Review the assembled prior authorization for a visit",
+    responses=error_responses(
+        status.HTTP_404_NOT_FOUND,
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        descriptions=REQUEST_ERROR_DESCRIPTIONS,
+    ),
+)
+async def read_prior_auth_preview(
+    request_id: uuid.UUID,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    session_id: Annotated[uuid.UUID, Query(description="The visit being reviewed.")],
+) -> ApiResponse[PriorAuthPreviewData]:
+    row, encounter = await _load(session, request_id)
+    if encounter.session_id != session_id:
+        raise ApiHTTPException(
+            status.HTTP_404_NOT_FOUND,
+            ERROR_CODE_REQUEST_NOT_FOUND,
+            "No matching prior authorization request for this visit.",
+        )
+
+    await audit.audit_prior_auth_access(
+        session,
+        action=AuditAction.READ_PRIOR_AUTH,
+        request_id=row.id,
+        session_id=encounter.session_id,
+        provider_id=encounter.provider_id,
+        ip_address=_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+    await session.commit()
+
+    return ApiResponse[PriorAuthPreviewData](
+        data=PriorAuthPreviewData(
+            request_id=row.id,
+            insurance_plan_type=encounter.insurance_plan_type,
+            procedures=row.procedures,
+            diagnoses=row.diagnoses,
+            clinical_evidence=row.clinical_evidence,
         )
     )
 

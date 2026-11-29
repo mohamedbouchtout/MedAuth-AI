@@ -40,11 +40,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { PatientSource, VisitSubject } from '@medauth/fhir-client';
 
-import { sessionsApi, type ApiFailure, type Session, type SessionsApi } from '../api/sessions';
+import { sessionsApi, type ApiFailure, type SessionsApi } from '../api/sessions';
 import { enableNudgeSound } from '../audio/nudgeSound';
 import { NudgeOverlay } from '../components/NudgeOverlay';
 import { ProcedureChecklist } from '../components/ProcedureChecklist';
 import { TranscriptPane } from '../components/TranscriptPane';
+import { VisitPriorAuth, VisitSoapPreview } from '../components/VisitResults';
 import { AUDIO_INGESTION_WS_URL } from '../config';
 import { useAudioCapture } from '../hooks/useAudioCapture';
 import { useTranscriptStream } from '../hooks/useTranscriptStream';
@@ -136,7 +137,7 @@ function Action({
       type="button"
       onClick={onClick}
       data-testid={testId}
-      className="self-start rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+      className="visit-action self-start"
     >
       {label}
     </button>
@@ -152,8 +153,7 @@ export function SessionScreen({
 }: SessionScreenProps) {
   const [sessionStatus, setSessionStatus] = useState<SessionStatus>({ kind: 'none' });
 
-  /** The subject this visit was started for, kept for `onCompleted`. */
-  const subjectRef = useRef<VisitSubject | null>(null);
+  const [visitSubject, setVisitSubject] = useState<VisitSubject | null>(null);
 
   /**
    * Bumped every time capture should be (re)started for the open session.
@@ -175,6 +175,16 @@ export function SessionScreen({
 
   const held =
     sessionStatus.kind === 'open' || sessionStatus.kind === 'ending' ? sessionStatus.session : null;
+  const ended = sessionStatus.kind === 'ended';
+  const workspaceSession = ended || sessionStatus.kind === 'end-failed'
+    ? sessionStatus.session
+    : held;
+  const transcript = useTranscriptStream({
+    sessionId: workspaceSession?.sessionId ?? '',
+    jwt: workspaceSession?.jwt ?? '',
+    enabled: held !== null,
+  });
+  const checklistRef = useRef<HTMLDivElement>(null);
 
   const capture = useAudioCapture({
     sessionId: held?.sessionId ?? '',
@@ -233,6 +243,7 @@ export function SessionScreen({
   const onStart = useCallback(async () => {
     enableNudgeSound();
     refreshedRef.current = false;
+    setFlagged([]);
     setSessionStatus({ kind: 'creating' });
 
     const subject = await patientSource();
@@ -245,7 +256,7 @@ export function SessionScreen({
     // alongside the session. This is the only point in the app where all three
     // are in hand; re-deriving any of them later would mean holding it under a
     // second name, which CLAUDE.md's "two names for one visit" rejects.
-    subjectRef.current = subject;
+    setVisitSubject(subject);
 
     // The chart entry and the launch are passed through when the subject has
     // them: together they are what lets the service fill the encounter's payer
@@ -337,8 +348,9 @@ export function SessionScreen({
 
       case 'recording':
         return (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm font-semibold text-red-800" data-testid="recording">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-900" data-testid="recording">
+              <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-teal-700" />
               {RECORDING_LABEL}
             </p>
             <Action label="End visit" onClick={() => void onEnd()} testId="end-visit" />
@@ -350,7 +362,7 @@ export function SessionScreen({
 
       case 'ended':
         return (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-slate-700" data-testid="visit-ended">
               Visit completed.
             </p>
@@ -367,8 +379,8 @@ export function SessionScreen({
                 onClick={() =>
                   onCompleted({
                     session: sessionStatus.session,
-                    launchId: subjectRef.current?.launchId ?? null,
-                    ehrEncounterId: subjectRef.current?.ehrEncounterId ?? null,
+                    launchId: visitSubject?.launchId ?? null,
+                    ehrEncounterId: visitSubject?.ehrEncounterId ?? null,
                   })
                 }
                 testId="review-note"
@@ -414,46 +426,54 @@ export function SessionScreen({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="text-lg font-semibold text-slate-900">Visit</h1>
+    <main className="visit-workspace">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+        <h1 className="text-sm font-semibold">Visit</h1>
+        {renderPhase()}
+      </header>
 
-      {import.meta.env.DEV && held !== null && (
-        <p className="break-all text-sm text-slate-600" data-testid="demo-session-id">
-          Demo session ID: <code>{held.sessionId}</code>
-        </p>
-      )}
-
-      {renderPhase()}
-
-      {/*
-        Both live surfaces are mounted for as long as the encounter is open, and
-        neither is gated on capture being healthy: the audio socket, the
-        transcript socket and the nudge socket are three independent
-        connections, and hiding the transcript because the microphone failed
-        would hide the evidence of what actually reached the server.
-      */}
-      {held !== null && (
-        <>
-          <TranscriptStreamPane session={held} />
-          <ProcedureChecklist flagged={flagged} />
-          <NudgeOverlay sessionId={held.sessionId} jwt={held.jwt} onNudges={onNudges} />
-        </>
+      {workspaceSession !== null && (
+        <div className="mx-auto max-w-[100rem] px-4 py-4 sm:px-6">
+          <div className="visit-grid">
+            <TranscriptPane
+              state={transcript.state}
+              segments={transcript.segments}
+              onRetry={transcript.retry}
+              closed={held === null}
+            />
+            <section aria-labelledby="visit-soap-heading" className="visit-panel">
+              <h2 id="visit-soap-heading" className="visit-panel-title mb-3">SOAP note</h2>
+              {ended ? (
+                <VisitSoapPreview sessionId={workspaceSession.sessionId} />
+              ) : (
+                <p className="text-sm text-slate-600">The SOAP draft will appear here after you end the visit.</p>
+              )}
+            </section>
+            <section aria-labelledby="visit-prior-auth-heading" className="flex min-w-0 flex-col gap-3">
+              <h2 id="visit-prior-auth-heading" className="visit-panel-title">Prior authorization</h2>
+              {held !== null && (
+                <NudgeOverlay
+                  sessionId={held.sessionId}
+                  jwt={held.jwt}
+                  onNudges={onNudges}
+                  onReviewGap={() => checklistRef.current?.focus()}
+                />
+              )}
+              {ended && visitSubject !== null && (
+                <VisitPriorAuth providerId={visitSubject.providerId} sessionId={workspaceSession.sessionId} />
+              )}
+              <div ref={checklistRef} tabIndex={-1} className="rounded-xl focus:ring-2 focus:ring-teal-700">
+                <ProcedureChecklist flagged={flagged} />
+              </div>
+            </section>
+          </div>
+          {import.meta.env.DEV && held !== null && (
+            <p className="mt-3 break-all text-xs text-slate-600" data-testid="demo-session-id">
+              Demo session ID: <code>{held.sessionId}</code>
+            </p>
+          )}
+        </div>
       )}
     </main>
-  );
-}
-
-/**
- * The transcript pane and the socket behind it.
- *
- * Split out so the hook is mounted only while an encounter is open, rather than
- * called unconditionally with an empty session id — a hook cannot be called
- * conditionally, and a socket opened against `''` would be a refused handshake
- * on every render of an idle screen.
- */
-function TranscriptStreamPane({ session }: { session: Session }) {
-  const stream = useTranscriptStream({ sessionId: session.sessionId, jwt: session.jwt });
-  return (
-    <TranscriptPane state={stream.state} segments={stream.segments} onRetry={stream.retry} />
   );
 }

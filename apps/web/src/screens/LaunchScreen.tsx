@@ -22,6 +22,7 @@
  */
 
 import { launchApi as defaultLaunchApi, type LaunchApi } from '../api/fhirClient';
+import { MedAuthLogo } from '../components/MedAuthLogo';
 import { SMART_ISS } from '../config';
 import { beginLaunch, type Navigate } from '../launch/smartLaunch';
 
@@ -51,7 +52,7 @@ export function LaunchScreen({
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6" data-testid="launch-screen">
-      <h1 className="text-lg font-semibold text-slate-900">MedAuth AI</h1>
+      <h1><MedAuthLogo /></h1>
 
       {failure !== null && (
         <p role="alert" className="text-sm font-semibold text-red-800" data-testid="launch-failed">
@@ -68,7 +69,7 @@ export function LaunchScreen({
             type="button"
             data-testid="begin-launch"
             onClick={() => beginLaunch(launches, { iss }, navigate)}
-            className="self-start rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+            className="visit-action self-start"
           >
             Sign in to the EHR
           </button>

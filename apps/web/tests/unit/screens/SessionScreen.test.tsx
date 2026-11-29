@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PatientSource, VisitSubject } from '@medauth/fhir-client';
 
 import type { ApiResult, Session, SessionsApi } from '../../../src/api/sessions';
+import { notesApi } from '../../../src/api/notes';
+import { priorAuthApi } from '../../../src/api/priorAuth';
 import {
   END_FAILED_MESSAGE,
   NO_SUBJECT_MESSAGE,
@@ -12,6 +14,8 @@ import {
   VISIT_COMPLETED_MESSAGE,
 } from '../../../src/screens/SessionScreen';
 import { FakeWebSocket, installFakeWebSocket, tokenExpiringAt } from '../../support/transcript';
+import { aNote } from '../../support/notes';
+import { aRequest } from '../../support/priorAuth';
 
 /**
  * The session screen's state transitions (TASK-070's required test).
@@ -121,6 +125,7 @@ beforeEach(() => {
 
 afterEach(() => {
   restore();
+  vi.restoreAllMocks();
 });
 
 describe('starting a visit', () => {
@@ -341,6 +346,49 @@ describe('ending a visit', () => {
       launchId: 'launch-7',
       ehrEncounterId: 'Encounter/7',
     });
+  });
+
+  it('shows the generated SOAP and only this visit’s authorization requests after ending', async () => {
+    const note = vi.spyOn(notesApi, 'readNote').mockResolvedValue({
+      ok: true,
+      value: aNote({ soapSubjective: 'Six weeks of right knee pain.' }),
+    });
+    const requests = vi.spyOn(priorAuthApi, 'listRequests').mockResolvedValue({
+      ok: true,
+      value: {
+        requests: [
+          aRequest({ sessionId: SESSION_ID, payerName: 'Current visit payer' }),
+          aRequest({ requestId: 'other-request', payerName: 'Other visit payer' }),
+        ],
+        nextCursor: null,
+      },
+    });
+    const preview = vi.spyOn(priorAuthApi, 'readPreview').mockResolvedValue({
+      ok: true,
+      value: {
+        planType: 'PPO',
+        procedures: [{ code: '73721', description: 'Right knee MRI' }],
+        diagnoses: [],
+        evidence: [{ text: 'Rest and ibuprofen were tried.', criterion: null }],
+      },
+    });
+
+    renderScreen(sessionsThatWork());
+    fireEvent.click(screen.getByTestId('start-visit'));
+    await screen.findByText('The SOAP draft will appear here after you end the visit.');
+    expect(note).not.toHaveBeenCalled();
+    expect(requests).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('end-visit'));
+
+    expect(await screen.findByText('Six weeks of right knee pain.')).toBeInTheDocument();
+    expect(await screen.findByText('Current visit payer')).toBeInTheDocument();
+    expect(screen.queryByText('Other visit payer')).not.toBeInTheDocument();
+    expect(note).toHaveBeenCalledWith(SESSION_ID);
+    expect(requests).toHaveBeenCalledWith(PROVIDER_ID, { sessionId: SESSION_ID });
+    expect(await screen.findByText('Right knee MRI')).toBeInTheDocument();
+    expect(screen.getByText('Rest and ibuprofen were tried.')).toBeInTheDocument();
+    expect(preview).toHaveBeenCalledWith(aRequest().requestId, SESSION_ID);
   });
 
   /**

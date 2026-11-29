@@ -86,6 +86,13 @@ export interface PriorAuthPage {
   nextCursor: string | null;
 }
 
+export interface PriorAuthPreview {
+  planType: string | null;
+  procedures: { code: string; description: string | null }[];
+  diagnoses: { code: string; description: string | null }[];
+  evidence: { text: string; criterion: string | null }[];
+}
+
 /** What the payer decided about one request, and why. */
 export interface PriorAuthDecision {
   requestId: string;
@@ -131,7 +138,7 @@ export interface ResubmitOutcome {
 export interface PriorAuthApi {
   listRequests(
     providerId: string,
-    options?: { status?: string; cursor?: string },
+    options?: { status?: string; cursor?: string; sessionId?: string },
   ): Promise<ApiResult<PriorAuthPage>>;
   readDecision(requestId: string): Promise<ApiResult<PriorAuthDecision>>;
   resubmit(requestId: string): Promise<ApiResult<ResubmitOutcome>>;
@@ -256,6 +263,47 @@ function readDecisionBody(body: unknown): PriorAuthDecision | null {
   };
 }
 
+function previewEntries<T>(
+  value: unknown,
+  read: (entry: Record<string, unknown>) => T | null,
+): T[] | null {
+  if (value === null) return [];
+  if (!Array.isArray(value)) return null;
+  const entries: T[] = [];
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null) return null;
+    const entry = read(item as Record<string, unknown>);
+    if (entry === null) return null;
+    entries.push(entry);
+  }
+  return entries;
+}
+
+function readPreview(body: unknown, requestId: string): PriorAuthPreview | null {
+  const data = (body as { data?: unknown } | null)?.data;
+  if (typeof data !== 'object' || data === null) return null;
+  const fields = data as Record<string, unknown>;
+  if (fields.request_id !== requestId) return null;
+
+  const procedures = previewEntries(fields.procedures, (entry) =>
+    typeof entry.cpt_code === 'string'
+      ? { code: entry.cpt_code, description: optionalString(entry.description) }
+      : null,
+  );
+  const diagnoses = previewEntries(fields.diagnoses, (entry) =>
+    typeof entry.code === 'string'
+      ? { code: entry.code, description: optionalString(entry.display) }
+      : null,
+  );
+  const evidence = previewEntries(fields.clinical_evidence, (entry) =>
+    typeof entry.text === 'string'
+      ? { text: entry.text, criterion: optionalString(entry.criterion) }
+      : null,
+  );
+  if (procedures === null || diagnoses === null || evidence === null) return null;
+  return { planType: optionalString(fields.insurance_plan_type), procedures, diagnoses, evidence };
+}
+
 function readResubmitBody(body: unknown): ResubmitOutcome | null {
   const data = (body as { data?: unknown } | null)?.data;
   if (typeof data !== 'object' || data === null) {
@@ -275,7 +323,9 @@ function readResubmitBody(body: unknown): ResubmitOutcome | null {
 
 export function createPriorAuthApi(
   options: { clinicalBaseUrl?: string; priorAuthBaseUrl?: string; fetchImpl?: FetchLike } = {},
-): PriorAuthApi {
+): PriorAuthApi & {
+  readPreview(requestId: string, sessionId: string): Promise<ApiResult<PriorAuthPreview>>;
+} {
   const {
     clinicalBaseUrl = API_BASE_URL,
     priorAuthBaseUrl = PRIOR_AUTH_URL,
@@ -314,7 +364,7 @@ export function createPriorAuthApi(
   }
 
   return {
-    listRequests(providerId, { status, cursor } = {}) {
+    listRequests(providerId, { status, cursor, sessionId } = {}) {
       // `provider_id` is always sent. The server requires it, and that is the
       // point: an unscoped queue would span every patient and provider.
       const query = new URLSearchParams({ provider_id: providerId });
@@ -324,11 +374,22 @@ export function createPriorAuthApi(
       if (cursor !== undefined) {
         query.set('cursor', cursor);
       }
+      if (sessionId !== undefined) {
+        query.set('session_id', sessionId);
+      }
       return call(`${clinicalBaseUrl}/prior-auth?${query.toString()}`, readPage);
     },
 
     readDecision(requestId) {
       return call(`${clinicalBaseUrl}/prior-auth/${requestId}/decision`, readDecisionBody);
+    },
+
+    readPreview(requestId, sessionId) {
+      const query = new URLSearchParams({ session_id: sessionId });
+      return call(
+        `${clinicalBaseUrl}/prior-auth/${encodeURIComponent(requestId)}/preview?${query}`,
+        (body) => readPreview(body, requestId),
+      );
     },
 
     resubmit(requestId) {

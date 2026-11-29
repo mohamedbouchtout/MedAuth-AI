@@ -1,1 +1,109 @@
 @import 'tailwindcss';
+
+:root {
+  --medauth-green: #1f4d36;
+  --medauth-green-hover: color-mix(in srgb, var(--medauth-green) 85%, black);
+  --medauth-green-tint: color-mix(in srgb, var(--medauth-green) 9%, white);
+}
+
+.medauth-logo {
+  position: relative;
+  display: block;
+  width: 9rem;
+  aspect-ratio: 610 / 76;
+  overflow: hidden;
+}
+
+.medauth-logo img {
+  /* Display the white-background wordmark from the supplied 960 × 600 sheet.
+     The crop starts at (176, 149) and is 610 × 76 pixels. */
+  position: absolute;
+  inset: -196.05% auto auto -28.85%;
+  width: 157.38%;
+  max-width: none;
+  height: auto;
+}
+
+.visit-workspace {
+  min-height: calc(100svh - 2.5rem);
+  background: #edf2f5;
+  color: #172630;
+}
+
+.visit-grid {
+  display: grid;
+  gap: 0.875rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.visit-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid #d8e2e9;
+  border-radius: 0.875rem;
+  background: #fff;
+  padding: 1rem;
+}
+
+.visit-panel-title {
+  color: #415566;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.visit-action {
+  border-radius: 0.5rem;
+  background: var(--medauth-green);
+  color: white;
+  padding: 0.5rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.visit-action:hover:not(:disabled) {
+  background: var(--medauth-green-hover);
+}
+
+.visit-outline-action,
+.visit-choice {
+  color: var(--medauth-green);
+}
+
+.visit-outline-action {
+  border: 1px solid currentColor;
+}
+
+.visit-outline-action:hover:not(:disabled),
+.visit-choice:hover:not(:disabled),
+.visit-choice[aria-pressed='true'] {
+  background: var(--medauth-green-tint);
+}
+
+.visit-text-action {
+  color: var(--medauth-green);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.visit-action:disabled,
+.visit-outline-action:disabled,
+.visit-text-action:disabled,
+.visit-choice:disabled {
+  opacity: 0.55;
+}
+
+:is(.visit-action, .visit-outline-action, .visit-text-action, .visit-choice):focus-visible {
+  outline: 2px solid var(--medauth-green);
+  outline-offset: 2px;
+}
+
+@media (min-width: 48rem) {
+  .visit-grid {
+    min-height: min(70vh, 45rem);
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
