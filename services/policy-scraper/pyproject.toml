@@ -5,7 +5,7 @@ description = "Nightly CronJob that scrapes public payer policy PDFs and feeds t
 requires-python = ">=3.12"
 dependencies = [
     "asyncpg>=0.30",
-    "httpx>=0.28",
+    "httpx>=0.29.0",
     # TASK-013 reads insurance_policies.content_hash before uploading, which
     # crosses the service-import boundary. See CLAUDE.md, "Where the shared
     # SQLAlchemy models live" — this is why the package is src/policy_scraper/
