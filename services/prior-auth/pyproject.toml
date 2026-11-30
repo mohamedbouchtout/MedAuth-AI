@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "asyncpg>=0.30",
     "fastapi>=0.143.0",
-    "httpx>=0.28",
+    "httpx>=0.29.0",
     "medauth-api-envelope",
     # TASK-061 gave this service its first browser-facing route: TASK-072's
     # dashboard resubmits a denied request through it. Per CLAUDE.md, CORS is
